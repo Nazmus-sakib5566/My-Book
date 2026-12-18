@@ -22,6 +22,11 @@ import { getCategory, tint } from "../constants/categories";
 import { C } from "../constants/theme";
 import { Book, apiFetch, showApiError } from "../lib/api";
 import { goBack, haptic } from "../lib/feedback";
+import {
+  applyLocalCategories,
+  removeLocalCategory,
+  serverHasCategory,
+} from "../lib/localCategories";
 
 const formatDate = (iso: string | null) =>
   iso
@@ -62,7 +67,7 @@ export default function History() {
         "/books?status=completed"
       );
 
-      setBooks(result.data || []);
+      setBooks(await applyLocalCategories(result.data || []));
       loadedOnce.current = true;
     } catch (error) {
       showApiError(error, "History load করা যায়নি।");
@@ -93,6 +98,7 @@ export default function History() {
             setBusyId(book._id);
             await apiFetch(`/books/${book._id}`, { method: "DELETE" });
             setBooks((prev) => prev.filter((item) => item._id !== book._id));
+            removeLocalCategory(book._id);
           } catch (error) {
             showApiError(error, "মুছে ফেলা যায়নি।");
           } finally {
@@ -153,7 +159,13 @@ export default function History() {
       );
 
       setBooks((prev) =>
-        prev.map((item) => (item._id === result.data._id ? result.data : item))
+        prev.map((item) =>
+          item._id !== result.data._id
+            ? item
+            : serverHasCategory(result.data)
+              ? result.data
+              : { ...result.data, category: item.category }
+        )
       );
       setNoteBook(null);
     } catch (error) {

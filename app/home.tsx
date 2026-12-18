@@ -28,6 +28,7 @@ import { StatsCard } from "../components/home/StatsCard";
 import { CategoryKey, getCategory } from "../constants/categories";
 import { C } from "../constants/theme";
 import {
+  ApiError,
   Book,
   LEGACY_NOTES_KEY,
   apiFetch,
@@ -36,6 +37,12 @@ import {
   showApiError as showError,
 } from "../lib/api";
 import { haptic } from "../lib/feedback";
+import {
+  applyLocalCategories,
+  removeLocalCategory,
+  saveLocalCategory,
+  serverHasCategory,
+} from "../lib/localCategories";
 
 // ========================================
 // HELPERS
@@ -113,9 +120,16 @@ export default function Home() {
   const filterState = useCategoryFilter(books);
   const { activeFilter, visibleBooks } = filterState;
 
+  // An older server sends no category back: keep the one shown on screen
   const replaceBook = (updated: Book) => {
     setAllBooks((prev) =>
-      prev.map((item) => (item._id === updated._id ? updated : item))
+      prev.map((item) =>
+        item._id !== updated._id
+          ? item
+          : serverHasCategory(updated)
+            ? updated
+            : { ...updated, category: item.category }
+      )
     );
   };
 
@@ -147,7 +161,7 @@ export default function Home() {
         console.log("NOTE MIGRATION ERROR:", error);
       }
 
-      setAllBooks(list);
+      setAllBooks(await applyLocalCategories(list));
       loadedOnce.current = true;
     } catch (error) {
       showError(error, "Books load করা যাচ্ছে না।");
@@ -198,7 +212,15 @@ export default function Home() {
         body: { name, totalPages, category },
       });
 
-      setAllBooks((prev) => [result.data, ...prev]);
+      let book = result.data;
+
+      // Older server dropped the category: keep it on this device
+      if (book.category !== category) {
+        await saveLocalCategory(book._id, category);
+        book = { ...book, category };
+      }
+
+      setAllBooks((prev) => [book, ...prev]);
       setLastCategory(category);
       return true;
     } catch (error) {
@@ -219,6 +241,13 @@ export default function Home() {
       return;
     }
 
+    const show = (category: CategoryKey) =>
+      setAllBooks((prev) =>
+        prev.map((item) =>
+          item._id === book._id ? { ...item, category } : item
+        )
+      );
+
     try {
       setBusyId(book._id);
 
@@ -227,9 +256,19 @@ export default function Home() {
         { method: "PATCH", body: { category: key } }
       );
 
-      replaceBook(result.data);
+      // The server has it now; the device copy is not needed
+      await removeLocalCategory(book._id);
+      setAllBooks((prev) =>
+        prev.map((item) => (item._id === book._id ? result.data : item))
+      );
     } catch (error) {
-      showError(error, "Category বদলানো যায়নি।");
+      if (error instanceof ApiError && error.status === 404) {
+        // Older server without this route: keep it on this device
+        await saveLocalCategory(book._id, key);
+        show(key);
+      } else {
+        showError(error, "Category বদলানো যায়নি।");
+      }
     } finally {
       setBusyId(null);
     }
@@ -333,6 +372,7 @@ export default function Home() {
             setBusyId(book._id);
             await apiFetch(`/books/${book._id}`, { method: "DELETE" });
             removeBook(book._id);
+            removeLocalCategory(book._id);
           } catch (error) {
             showError(error, "Book delete করা যায়নি।");
           } finally {

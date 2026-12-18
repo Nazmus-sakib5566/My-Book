@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { C } from "../../constants/theme";
+import { C, MAX_WIDTH } from "../../constants/theme";
 import { PrimaryButton } from "../auth/AuthUI";
 
 type Props = {
@@ -99,6 +99,9 @@ const s = StyleSheet.create({
   },
 
   sheet: {
+    width: "100%",
+    maxWidth: MAX_WIDTH,
+    alignSelf: "center",
     backgroundColor: C.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,

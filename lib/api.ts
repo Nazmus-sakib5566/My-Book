@@ -38,6 +38,33 @@ export type Book = {
   updatedAt?: string;
 };
 
+// Fills fields an older server version does not send, so every screen
+// sees the same shape (finished = last page reached)
+export function normalizeBook(book: Book): Book {
+  const total = book.totalPages || 0;
+  const current = book.currentPage || 0;
+  const completed =
+    typeof book.completed === "boolean"
+      ? book.completed
+      : total > 0 && current >= total;
+
+  return {
+    ...book,
+    currentPage: current,
+    note: book.note ?? "",
+    percentage:
+      typeof book.percentage === "number"
+        ? book.percentage
+        : total > 0
+          ? Math.round((current / total) * 100)
+          : 0,
+    completed,
+    completedAt: completed
+      ? (book.completedAt ?? book.updatedAt ?? null)
+      : null,
+  };
+}
+
 export class ApiError extends Error {
   status: number;
 

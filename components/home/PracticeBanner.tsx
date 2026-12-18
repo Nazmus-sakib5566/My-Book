@@ -38,11 +38,7 @@ const s = StyleSheet.create({
     borderRadius: 20,
     padding: 14,
     marginBottom: 22,
-    shadowColor: C.ink,
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 1,
+    boxShadow: "0px 3px 12px rgba(31, 48, 40, 0.06)",
   },
 
   pressed: {

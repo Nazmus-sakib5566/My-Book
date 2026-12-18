@@ -19,8 +19,8 @@ import {
 } from "../components/CategoryFilter";
 import { NoteSheet } from "../components/home/NoteSheet";
 import { getCategory, tint } from "../constants/categories";
-import { C } from "../constants/theme";
-import { Book, apiFetch, showApiError } from "../lib/api";
+import { C, MAX_WIDTH } from "../constants/theme";
+import { Book, apiFetch, normalizeBook, showApiError } from "../lib/api";
 import { goBack, haptic } from "../lib/feedback";
 import {
   applyLocalCategories,
@@ -67,7 +67,15 @@ export default function History() {
         "/books?status=completed"
       );
 
-      setBooks(await applyLocalCategories(result.data || []));
+      // An older server ignores ?status, so filter and sort here too
+      const finished = (result.data || [])
+        .map(normalizeBook)
+        .filter((book) => book.completed)
+        .sort((a, b) =>
+          (b.completedAt ?? "").localeCompare(a.completedAt ?? "")
+        );
+
+      setBooks(await applyLocalCategories(finished));
       loadedOnce.current = true;
     } catch (error) {
       showApiError(error, "History load করা যায়নি।");
@@ -158,13 +166,15 @@ export default function History() {
         { method: "PATCH", body: { note: noteText.trim() } }
       );
 
+      const saved = normalizeBook(result.data);
+
       setBooks((prev) =>
         prev.map((item) =>
-          item._id !== result.data._id
+          item._id !== saved._id
             ? item
-            : serverHasCategory(result.data)
-              ? result.data
-              : { ...result.data, category: item.category }
+            : serverHasCategory(saved)
+              ? saved
+              : { ...saved, category: item.category }
         )
       );
       setNoteBook(null);
@@ -333,6 +343,9 @@ export default function History() {
 const s = StyleSheet.create({
   safe: {
     flex: 1,
+    width: "100%",
+    maxWidth: MAX_WIDTH,
+    alignSelf: "center",
     backgroundColor: C.bg,
   },
 

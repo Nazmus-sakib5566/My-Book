@@ -10,3 +10,6 @@ export const C = {
   danger: "#C2453F",
   dangerSoft: "#FBEAE9",
 };
+
+// Widest the content gets (web, tablets): a centered column
+export const MAX_WIDTH = 720;

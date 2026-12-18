@@ -15,7 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { SentenceCard } from "../components/translation/SentenceCard";
 import { tint } from "../constants/categories";
-import { C } from "../constants/theme";
+import { C, MAX_WIDTH } from "../constants/theme";
 import { goBack, haptic } from "../lib/feedback";
 import {
   Direction,
@@ -390,6 +390,9 @@ function Chip({
 const s = StyleSheet.create({
   safe: {
     flex: 1,
+    width: "100%",
+    maxWidth: MAX_WIDTH,
+    alignSelf: "center",
     backgroundColor: C.bg,
   },
 
@@ -413,11 +416,7 @@ const s = StyleSheet.create({
     backgroundColor: C.surface,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: C.ink,
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
+    boxShadow: "0px 2px 8px rgba(31, 48, 40, 0.06)",
   },
 
   title: {
@@ -513,11 +512,7 @@ const s = StyleSheet.create({
 
   segmentActive: {
     backgroundColor: C.surface,
-    shadowColor: C.ink,
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    boxShadow: "0px 2px 6px rgba(31, 48, 40, 0.08)",
   },
 
   segmentText: {

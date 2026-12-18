@@ -208,6 +208,9 @@ export function FooterLink({ text, link, onPress }: FooterLinkProps) {
 const s = StyleSheet.create({
   safe: {
     flex: 1,
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
     backgroundColor: C.bg,
   },
 

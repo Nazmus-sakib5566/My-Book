@@ -95,11 +95,7 @@ const s = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     marginBottom: 12,
-    shadowColor: C.ink,
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 1,
+    boxShadow: "0px 3px 12px rgba(31, 48, 40, 0.06)",
   },
 
   metaRow: {

@@ -211,11 +211,7 @@ const s = StyleSheet.create({
     borderRadius: 20,
     padding: 16,
     marginBottom: 14,
-    shadowColor: C.ink,
-    shadowOpacity: 0.07,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    boxShadow: "0px 4px 14px rgba(31, 48, 40, 0.07)",
   },
 
   cardBusy: {

@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CategoryKey } from "../../constants/categories";
-import { C } from "../../constants/theme";
+import { C, MAX_WIDTH } from "../../constants/theme";
 import { CategoryGrid } from "./CategoryGrid";
 
 type Props = {
@@ -58,6 +58,9 @@ const s = StyleSheet.create({
   },
 
   sheet: {
+    width: "100%",
+    maxWidth: MAX_WIDTH,
+    alignSelf: "center",
     maxHeight: "80%",
     backgroundColor: C.surface,
     borderTopLeftRadius: 24,

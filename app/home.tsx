@@ -26,7 +26,7 @@ import { NoteSheet } from "../components/home/NoteSheet";
 import { PracticeBanner } from "../components/home/PracticeBanner";
 import { StatsCard } from "../components/home/StatsCard";
 import { CategoryKey, getCategory } from "../constants/categories";
-import { C } from "../constants/theme";
+import { C, MAX_WIDTH } from "../constants/theme";
 import {
   ApiError,
   Book,
@@ -34,6 +34,7 @@ import {
   apiFetch,
   clearSession,
   getUserName,
+  normalizeBook,
   showApiError as showError,
 } from "../lib/api";
 import { haptic } from "../lib/feedback";
@@ -68,7 +69,7 @@ const migrateLocalNotes = async (books: Book[]): Promise<Book[]> => {
         `/books/${book._id}/note`,
         { method: "PATCH", body: { note: localNote } }
       );
-      updated[i] = result.data;
+      updated[i] = normalizeBook(result.data);
     }
   }
 
@@ -152,7 +153,7 @@ export default function Home() {
       getUserName().then(setUserName);
 
       const result = await apiFetch<{ data: Book[] }>("/books");
-      let list = result.data || [];
+      let list = (result.data || []).map(normalizeBook);
 
       try {
         list = await migrateLocalNotes(list);
@@ -212,7 +213,7 @@ export default function Home() {
         body: { name, totalPages, category },
       });
 
-      let book = result.data;
+      let book = normalizeBook(result.data);
 
       // Older server dropped the category: keep it on this device
       if (book.category !== category) {
@@ -259,7 +260,7 @@ export default function Home() {
       // The server has it now; the device copy is not needed
       await removeLocalCategory(book._id);
       setAllBooks((prev) =>
-        prev.map((item) => (item._id === book._id ? result.data : item))
+        prev.map((item) => (item._id === book._id ? normalizeBook(result.data) : item))
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
@@ -295,12 +296,12 @@ export default function Home() {
 
       // A newer tap is waiting: let that one decide what is shown
       if (pageTimers.current[id]) {
-        lastSaved.current[id] = result.data;
+        lastSaved.current[id] = normalizeBook(result.data);
         return;
       }
 
       delete lastSaved.current[id];
-      const updated = result.data;
+      const updated = normalizeBook(result.data);
       replaceBook(updated);
 
       if (updated.completed) {
@@ -405,7 +406,7 @@ export default function Home() {
         { method: "PATCH", body: { note: noteText.trim() } }
       );
 
-      replaceBook(result.data);
+      replaceBook(normalizeBook(result.data));
       setNoteBook(null);
     } catch (error) {
       showError(error, "Note save করা যায়নি।");
@@ -573,6 +574,9 @@ export default function Home() {
 const s = StyleSheet.create({
   safe: {
     flex: 1,
+    width: "100%",
+    maxWidth: MAX_WIDTH,
+    alignSelf: "center",
     backgroundColor: C.bg,
   },
 
@@ -614,11 +618,7 @@ const s = StyleSheet.create({
     backgroundColor: C.surface,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: C.ink,
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
+    boxShadow: "0px 2px 8px rgba(31, 48, 40, 0.06)",
   },
 
   center: {
@@ -691,11 +691,7 @@ const s = StyleSheet.create({
     backgroundColor: C.accent,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: C.accent,
-    shadowOpacity: 0.35,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    boxShadow: "0px 6px 14px rgba(47, 125, 90, 0.35)",
   },
 
   fabPressed: {

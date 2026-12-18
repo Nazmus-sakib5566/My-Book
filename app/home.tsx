@@ -1,752 +1,528 @@
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
+  Pressable,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from "react-native";
+import { Alert } from "../lib/dialog";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+
+import {
+  CategoryFilterBar,
+  useCategoryFilter,
+} from "../components/CategoryFilter";
+import { AddBookSheet } from "../components/home/AddBookSheet";
+import { BookCard } from "../components/home/BookCard";
+import { CategoryGrid } from "../components/home/CategoryGrid";
+import { CategorySheet } from "../components/home/CategorySheet";
+import { NoteSheet } from "../components/home/NoteSheet";
+import { PracticeBanner } from "../components/home/PracticeBanner";
+import { StatsCard } from "../components/home/StatsCard";
+import { CategoryKey, getCategory } from "../constants/categories";
+import { C } from "../constants/theme";
+import {
+  Book,
+  LEGACY_NOTES_KEY,
+  apiFetch,
+  clearSession,
+  getUserName,
+  showApiError as showError,
+} from "../lib/api";
+import { haptic } from "../lib/feedback";
 
 // ========================================
-// BACKEND API URL
+// HELPERS
 // ========================================
 
-// Expo Web / PC Browser
-const API_URL = "https://my-book-backend-6bf4.onrender.com/api/books";
+// Move notes saved on this device by the old app version to the server (one time)
+const migrateLocalNotes = async (books: Book[]): Promise<Book[]> => {
+  const saved = await AsyncStorage.getItem(LEGACY_NOTES_KEY);
 
-// Physical Android Phone হলে:
-// const API_URL = "http://YOUR_COMPUTER_IP:3000/api/books";
-
-// ========================================
-// BOOK TYPE
-// ========================================
-
-type tBook = {
-  _id: string;
-  name: string;
-  totalPages: number;
-  currentPage: number;
-  percentage: number;
-  createdAt?: string;
-  updatedAt?: string;
-};
-
-// ========================================
-// MAIN COMPONENT
-// ========================================
-
-export default function Book() {
-  const [books, setBooks] = useState<tBook[]>([]);
-
-  const [bookName, setBookName] = useState("");
-  const [totalPages, setTotalPages] = useState("");
-
-  const [loading, setLoading] = useState(true);
-  const [adding, setAdding] = useState(false);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
-
-  // ========================================
- // ========================================
-// GET AUTH TOKEN
-// ========================================
-const getToken = async () => {
-  const token = await AsyncStorage.getItem("token");
-
-  console.log("MY TOKEN:", token);
-
-  if (!token) {
-    throw new Error("Login required");
+  if (!saved) {
+    return books;
   }
 
-  return token;
+  const localNotes: Record<string, string> = JSON.parse(saved);
+  const updated = [...books];
+
+  for (let i = 0; i < updated.length; i++) {
+    const book = updated[i];
+    const localNote = localNotes[book._id]?.trim();
+
+    if (localNote && !book.note) {
+      const result = await apiFetch<{ data: Book }>(
+        `/books/${book._id}/note`,
+        { method: "PATCH", body: { note: localNote } }
+      );
+      updated[i] = result.data;
+    }
+  }
+
+  // Notes for books that are not this user's are dropped too
+  await AsyncStorage.removeItem(LEGACY_NOTES_KEY);
+
+  return updated;
 };
+
+// ========================================
+// SCREEN
+// ========================================
+
+export default function Home() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const loadedOnce = useRef(false);
+
+  // Every book, finished ones included (for the stats card)
+  const [allBooks, setAllBooks] = useState<Book[]>([]);
+  const [userName, setUserName] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [lastCategory, setLastCategory] = useState<CategoryKey | null>(null);
+  const [categoryBook, setCategoryBook] = useState<Book | null>(null);
+
+  const [noteBook, setNoteBook] = useState<Book | null>(null);
+  const [noteText, setNoteText] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+
+  // Books still being read; finished ones live in History
+  const books = useMemo(
+    () => allBooks.filter((book) => !book.completed),
+    [allBooks]
+  );
+
+  const stats = useMemo(
+    () => ({
+      reading: books.length,
+      finished: allBooks.length - books.length,
+      pagesRead: allBooks.reduce((sum, b) => sum + b.currentPage, 0),
+    }),
+    [allBooks, books]
+  );
+
+  const filterState = useCategoryFilter(books);
+  const { activeFilter, visibleBooks } = filterState;
+
+  const replaceBook = (updated: Book) => {
+    setAllBooks((prev) =>
+      prev.map((item) => (item._id === updated._id ? updated : item))
+    );
+  };
+
+  const removeBook = (id: string) => {
+    setAllBooks((prev) => prev.filter((item) => item._id !== id));
+  };
+
   // ========================================
-  // GET ALL BOOKS
+  // LOAD
   // ========================================
 
-  const getBooks = useCallback(async () => {
+  const getBooks = useCallback(async (pulled = false) => {
     try {
-      setLoading(true);
-
-      const token = await getToken();
-
-console.log("GET BOOKS:", API_URL);
-
-      const response = await fetch(API_URL, {
-        method: "GET",
-
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      const result = await response.json();
-
-      console.log("GET BOOKS RESPONSE:", result);
-
-      if (!response.ok) {
-        throw new Error(
-          result.message || "Failed to load books",
-        );
+      if (pulled) {
+        setRefreshing(true);
+      } else if (!loadedOnce.current) {
+        setLoading(true);
       }
 
-      setBooks(result.data || []);
-    } catch (error: any) {
-      console.log("GET BOOKS ERROR:", error);
+      getUserName().then(setUserName);
 
-      Alert.alert(
-        "Connection Error",
-        error.message === "Login required"
-          ? "Please login first."
-          : "Books load করা যাচ্ছে না।\n\nBackend চালু আছে কিনা এবং API URL ঠিক আছে কিনা check করুন।",
-      );
+      const result = await apiFetch<{ data: Book[] }>("/books");
+      let list = result.data || [];
+
+      try {
+        list = await migrateLocalNotes(list);
+      } catch (error) {
+        // Keep the local notes and try again next time
+        console.log("NOTE MIGRATION ERROR:", error);
+      }
+
+      setAllBooks(list);
+      loadedOnce.current = true;
+    } catch (error) {
+      showError(error, "Books load করা যাচ্ছে না।");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
+  // Reload whenever Home comes back into view (e.g. from History)
+  useFocusEffect(
+    useCallback(() => {
+      getBooks();
+    }, [getBooks])
+  );
+
   // ========================================
-  // LOAD BOOKS WHEN SCREEN OPENS
+  // LOGOUT
   // ========================================
 
-  useEffect(() => {
-    getBooks();
-  }, [getBooks]);
-
-  // ========================================
-  // ADD BOOK
-  // ========================================
-
-  const addBook = async () => {
-    if (!bookName.trim()) {
-      Alert.alert(
-        "Missing Information",
-        "Book name দিন।",
-      );
-      return;
-    }
-
-    if (!totalPages.trim()) {
-      Alert.alert(
-        "Missing Information",
-        "Total pages দিন।",
-      );
-      return;
-    }
-
-    const pages = Number(totalPages);
-
-    if (isNaN(pages) || pages <= 0) {
-      Alert.alert(
-        "Invalid Pages",
-        "সঠিক total page number দিন।",
-      );
-      return;
-    }
-
-    try {
-      setAdding(true);
-
-      const token = await getToken();
-
-      console.log("ADDING BOOK...");
-
-      const response = await fetch(API_URL, {
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+  const logout = () => {
+    Alert.alert("Logout করবেন?", undefined, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Logout",
+        style: "destructive",
+        onPress: async () => {
+          // Books, notes and history stay on the server
+          await clearSession();
+          router.replace("/login");
         },
+      },
+    ]);
+  };
 
-        body: JSON.stringify({
-          name: bookName.trim(),
-          totalPages: pages,
-        }),
+  // ========================================
+  // ADD BOOK (from the sheet)
+  // ========================================
+
+  const addBook = async (
+    name: string,
+    totalPages: number,
+    category: CategoryKey
+  ): Promise<boolean> => {
+    try {
+      const result = await apiFetch<{ data: Book }>("/books", {
+        method: "POST",
+        body: { name, totalPages, category },
       });
 
-      const result = await response.json();
-
-      console.log(
-        "ADD BOOK RESPONSE:",
-        result,
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          result.message || "Failed to add book",
-        );
-      }
-
-      // Backend থেকে পাওয়া book
-      const newBook: tBook = {
-        ...result.data,
-        percentage:
-          result.data.percentage ?? 0,
-      };
-
-      // নতুন book list-এর শুরুতে add
-      setBooks((prev) => [
-        newBook,
-        ...prev,
-      ]);
-
-      // Input clear
-      setBookName("");
-      setTotalPages("");
-
-      Alert.alert(
-        "Success",
-        "Book successfully added!",
-      );
-    } catch (error: any) {
-      console.log(
-        "ADD BOOK ERROR:",
-        error,
-      );
-
-      Alert.alert(
-        "Error",
-        error.message ||
-          "Book add করা যায়নি।",
-      );
-    } finally {
-      setAdding(false);
+      setAllBooks((prev) => [result.data, ...prev]);
+      setLastCategory(category);
+      return true;
+    } catch (error) {
+      showError(error, "Book add করা যায়নি।");
+      return false;
     }
   };
 
   // ========================================
-  // UPDATE CURRENT PAGE
+  // CHANGE CATEGORY
   // ========================================
 
-  const updatePage = async (
-    book: tBook,
-    newPage: number,
-  ) => {
-    // 0-এর নিচে যেতে পারবে না
-    if (newPage < 0) {
-      return;
-    }
+  const changeCategory = async (key: CategoryKey) => {
+    const book = categoryBook;
+    setCategoryBook(null);
 
-    // Total pages-এর বেশি যেতে পারবে না
-    if (newPage > book.totalPages) {
+    if (!book || getCategory(book.category).key === key) {
       return;
     }
 
     try {
-      setUpdatingId(book._id);
+      setBusyId(book._id);
 
-      const token = await getToken();
-
-      console.log(
-        "UPDATE PAGE:",
-        `${API_URL}/${book._id}/page`,
+      const result = await apiFetch<{ data: Book }>(
+        `/books/${book._id}/category`,
+        { method: "PATCH", body: { category: key } }
       );
 
-      const response = await fetch(
-        `${API_URL}/${book._id}/page`,
-        {
-          method: "PATCH",
+      replaceBook(result.data);
+    } catch (error) {
+      showError(error, "Category বদলানো যায়নি।");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
+  // ========================================
+  // UPDATE PAGE
+  // ========================================
 
-          body: JSON.stringify({
-            currentPage: newPage,
-          }),
-        },
-      );
+  // The page changes on screen at once; the server gets only the last
+  // value, a moment after the taps stop. On failure the card goes back.
+  const pageTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const lastSaved = useRef<Record<string, Book>>({});
 
-      const result = await response.json();
+  const sendPage = async (id: string, page: number) => {
+    delete pageTimers.current[id];
+    const before = lastSaved.current[id];
 
-      console.log(
-        "UPDATE PAGE RESPONSE:",
-        result,
-      );
+    try {
+      const result = await apiFetch<{ data: Book }>(`/books/${id}/page`, {
+        method: "PATCH",
+        body: { currentPage: page },
+      });
 
-      if (!response.ok) {
-        throw new Error(
-          result.message ||
-            "Failed to update page",
-        );
+      // A newer tap is waiting: let that one decide what is shown
+      if (pageTimers.current[id]) {
+        lastSaved.current[id] = result.data;
+        return;
       }
 
-      // Backend-এর updated data দিয়ে UI update
-      setBooks((prev) =>
-        prev.map((item) =>
-          item._id === book._id
-            ? result.data
-            : item,
-        ),
-      );
-    } catch (error: any) {
-      console.log(
-        "UPDATE PAGE ERROR:",
-        error,
-      );
+      delete lastSaved.current[id];
+      const updated = result.data;
+      replaceBook(updated);
 
-      Alert.alert(
-        "Error",
-        error.message ||
-          "Reading progress update করা যায়নি।",
-      );
-    } finally {
-      setUpdatingId(null);
+      if (updated.completed) {
+        haptic.success();
+        Alert.alert("বই শেষ 🎉", `"${updated.name}" এখন History-তে আছে।`, [
+          { text: "ঠিক আছে", style: "cancel" },
+          {
+            text: "Undo",
+            onPress: () => updatePage(updated, updated.totalPages - 1),
+          },
+        ]);
+      }
+    } catch (error) {
+      if (!pageTimers.current[id]) {
+        delete lastSaved.current[id];
+        if (before) {
+          replaceBook(before);
+        }
+      }
+      showError(error, "Page update করা যায়নি।");
     }
+  };
+
+  const updatePage = (book: Book, page: number) => {
+    if (!Number.isInteger(page) || page < 0 || page > book.totalPages) {
+      return;
+    }
+
+    haptic.tap();
+
+    // Remember the server's version once, to go back to on failure
+    if (!lastSaved.current[book._id]) {
+      lastSaved.current[book._id] = book;
+    }
+
+    // Stays in the list until the server confirms it is finished
+    replaceBook({
+      ...book,
+      currentPage: page,
+      percentage: Math.round((page / book.totalPages) * 100),
+      completed: false,
+    });
+
+    clearTimeout(pageTimers.current[book._id]);
+    pageTimers.current[book._id] = setTimeout(
+      () => sendPage(book._id, page),
+      600
+    );
   };
 
   // ========================================
   // DELETE BOOK
   // ========================================
 
-  const deleteBook = async (
-    book: tBook,
-  ) => {
-    try {
-      setUpdatingId(book._id);
+  const deleteBook = (book: Book) => {
+    haptic.warning();
+    Alert.alert(`"${book.name}" delete করবেন?`, "Note-ও মুছে যাবে।", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          // Drop a page change that has not been sent yet
+          clearTimeout(pageTimers.current[book._id]);
+          delete pageTimers.current[book._id];
+          delete lastSaved.current[book._id];
 
-      const token = await getToken();
-
-      console.log(
-        "DELETE BOOK:",
-        `${API_URL}/${book._id}`,
-      );
-
-      const response = await fetch(
-        `${API_URL}/${book._id}`,
-        {
-          method: "DELETE",
-
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          try {
+            setBusyId(book._id);
+            await apiFetch(`/books/${book._id}`, { method: "DELETE" });
+            removeBook(book._id);
+          } catch (error) {
+            showError(error, "Book delete করা যায়নি।");
+          } finally {
+            setBusyId(null);
+          }
         },
+      },
+    ]);
+  };
+
+  // ========================================
+  // NOTES
+  // ========================================
+
+  const openNote = (book: Book) => {
+    setNoteBook(book);
+    setNoteText(book.note || "");
+  };
+
+  const saveNote = async () => {
+    if (!noteBook) {
+      return;
+    }
+
+    try {
+      setSavingNote(true);
+
+      const result = await apiFetch<{ data: Book }>(
+        `/books/${noteBook._id}/note`,
+        { method: "PATCH", body: { note: noteText.trim() } }
       );
 
-      const result = await response.json();
-
-      console.log(
-        "DELETE BOOK RESPONSE:",
-        result,
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          result.message ||
-            "Failed to delete book",
-        );
-      }
-
-      // UI থেকে book remove
-      setBooks((prev) =>
-        prev.filter(
-          (item) =>
-            item._id !== book._id,
-        ),
-      );
-
-      Alert.alert(
-        "Success",
-        "Book deleted successfully!",
-      );
-    } catch (error: any) {
-      console.log(
-        "DELETE BOOK ERROR:",
-        error,
-      );
-
-      Alert.alert(
-        "Error",
-        error.message ||
-          "Book delete করা যায়নি।",
-      );
+      replaceBook(result.data);
+      setNoteBook(null);
+    } catch (error) {
+      showError(error, "Note save করা যায়নি।");
     } finally {
-      setUpdatingId(null);
+      setSavingNote(false);
     }
   };
 
   // ========================================
-  // BOOK CARD
+  // UI
   // ========================================
 
-  const renderBook = ({
-    item,
-  }: {
-    item: tBook;
-  }) => {
-    const percentage =
-      item.percentage ??
-      Math.round(
-        (item.currentPage /
-          item.totalPages) *
-          100,
-      );
+  const listHeader = (
+    <View>
+      <StatsCard name={userName} {...stats} />
 
-    const isUpdating =
-      updatingId === item._id;
+      <PracticeBanner onPress={() => router.push("/translation")} />
 
-    return (
-      <View style={styles.bookCard}>
-        {/* ================================= */}
-        {/* BOOK HEADER */}
-        {/* ================================= */}
-
-        <View style={styles.bookHeader}>
-          <View style={styles.bookIcon}>
-            <Ionicons
-              name="book"
-              size={25}
-              color="#ffffff"
-            />
-          </View>
-
-          <View style={styles.bookInfo}>
-            <Text
-              style={styles.bookName}
-              numberOfLines={1}
-            >
-              {item.name}
-            </Text>
-
-            <Text
-              style={styles.pageText}
-            >
-              {item.currentPage} /{" "}
-              {item.totalPages} pages
-            </Text>
-          </View>
-
-          {/* DELETE BUTTON */}
-
-          <TouchableOpacity
-            onPress={() =>
-              deleteBook(item)
-            }
-            disabled={isUpdating}
-          >
-            <Ionicons
-              name="trash-outline"
-              size={22}
-              color="#ff4d6d"
-            />
-          </TouchableOpacity>
+      {books.length > 0 && (
+        <View style={s.sectionRow}>
+          <Text style={s.sectionTitle}>পড়ছেন</Text>
+          <Text style={s.sectionCount}>{visibleBooks.length}</Text>
         </View>
-
-        {/* ================================= */}
-        {/* PROGRESS TITLE */}
-        {/* ================================= */}
-
-        <View style={styles.progressTop}>
-          <Text
-            style={styles.progressTitle}
-          >
-            Reading Progress
-          </Text>
-
-          <Text
-            style={styles.percentage}
-          >
-            {percentage}%
-          </Text>
-        </View>
-
-        {/* ================================= */}
-        {/* PROGRESS BAR */}
-        {/* ================================= */}
-
-        <View
-          style={
-            styles.progressBackground
-          }
-        >
-          <View
-            style={[
-              styles.progressFill,
-              {
-                width: `${percentage}%`,
-              },
-            ]}
-          />
-        </View>
-
-        {/* ================================= */}
-        {/* PAGE CONTROLLER */}
-        {/* ================================= */}
-
-        <View style={styles.controller}>
-          {/* MINUS */}
-
-          <TouchableOpacity
-            style={[
-              styles.pageButton,
-              item.currentPage === 0 &&
-                styles.disabledButton,
-            ]}
-            disabled={
-              item.currentPage === 0 ||
-              isUpdating
-            }
-            onPress={() =>
-              updatePage(
-                item,
-                item.currentPage - 1,
-              )
-            }
-          >
-            <Ionicons
-              name="remove"
-              size={22}
-              color="#ffffff"
-            />
-          </TouchableOpacity>
-
-          {/* CURRENT PAGE */}
-
-          <View
-            style={styles.currentPageBox}
-          >
-            {isUpdating ? (
-              <ActivityIndicator
-                size="small"
-                color="#151638"
-              />
-            ) : (
-              <Text
-                style={
-                  styles.currentPageText
-                }
-              >
-                Page {item.currentPage}
-              </Text>
-            )}
-          </View>
-
-          {/* PLUS */}
-
-          <TouchableOpacity
-            style={[
-              styles.pageButton,
-              item.currentPage ===
-                item.totalPages &&
-                styles.disabledButton,
-            ]}
-            disabled={
-              item.currentPage ===
-                item.totalPages ||
-              isUpdating
-            }
-            onPress={() =>
-              updatePage(
-                item,
-                item.currentPage + 1,
-              )
-            }
-          >
-            <Ionicons
-              name="add"
-              size={22}
-              color="#ffffff"
-            />
-          </TouchableOpacity>
-        </View>
-
-        {/* ================================= */}
-        {/* COMPLETED */}
-        {/* ================================= */}
-
-        {percentage === 100 && (
-          <View
-            style={styles.completedBox}
-          >
-            <Ionicons
-              name="checkmark-circle"
-              size={20}
-              color="#22c55e"
-            />
-
-            <Text
-              style={
-                styles.completedText
-              }
-            >
-              Book Completed 🎉
-            </Text>
-          </View>
-        )}
-      </View>
-    );
-  };
-
-  // ========================================
-  // MAIN UI
-  // ========================================
-
-  return (
-    <View style={styles.container}>
-      {/* ================================= */}
-      {/* HEADER */}
-      {/* ================================= */}
-
-      <View style={styles.header}>
-        <View>
-          <Text
-            style={styles.headerTitle}
-          >
-            My Books
-          </Text>
-
-          <Text
-            style={styles.headerSubtitle}
-          >
-            Track your reading progress
-          </Text>
-        </View>
-
-        <View style={styles.headerIcon}>
-          <Ionicons
-            name="library-outline"
-            size={27}
-            color="#ffffff"
-          />
-        </View>
-      </View>
-
-      {/* ================================= */}
-      {/* ADD BOOK */}
-      {/* ================================= */}
-
-      <View style={styles.addCard}>
-        <Text style={styles.addTitle}>
-          Add New Book
-        </Text>
-
-        {/* BOOK NAME */}
-
-        <TextInput
-          style={styles.input}
-          placeholder="Book name"
-          placeholderTextColor="#999"
-          value={bookName}
-          onChangeText={setBookName}
-        />
-
-        {/* TOTAL PAGES */}
-
-        <TextInput
-          style={styles.input}
-          placeholder="Total pages"
-          placeholderTextColor="#999"
-          keyboardType="numeric"
-          value={totalPages}
-          onChangeText={
-            setTotalPages
-          }
-        />
-
-        {/* ADD BUTTON */}
-
-        <TouchableOpacity
-          style={[
-            styles.addButton,
-            adding &&
-              styles.addButtonDisabled,
-          ]}
-          onPress={addBook}
-          disabled={adding}
-        >
-          {adding ? (
-            <ActivityIndicator
-              size="small"
-              color="#ffffff"
-            />
-          ) : (
-            <>
-              <Ionicons
-                name="add"
-                size={22}
-                color="#ffffff"
-              />
-
-              <Text
-                style={
-                  styles.addButtonText
-                }
-              >
-                Add Book
-              </Text>
-            </>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      {/* ================================= */}
-      {/* BOOK LIST */}
-      {/* ================================= */}
-
-      {loading ? (
-        <View style={styles.loading}>
-          <ActivityIndicator
-            size="large"
-            color="#ff4d6d"
-          />
-
-          <Text
-            style={styles.loadingText}
-          >
-            Loading books...
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={books}
-          keyExtractor={(item) =>
-            item._id
-          }
-          renderItem={renderBook}
-          showsVerticalScrollIndicator={
-            false
-          }
-          contentContainerStyle={
-            styles.list
-          }
-          refreshing={loading}
-          onRefresh={getBooks}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Ionicons
-                name="book-outline"
-                size={55}
-                color="#cfcfcf"
-              />
-
-              <Text
-                style={
-                  styles.emptyTitle
-                }
-              >
-                No books added yet
-              </Text>
-
-              <Text
-                style={
-                  styles.emptyText
-                }
-              >
-                Add your first book and
-                start tracking.
-              </Text>
-            </View>
-          }
-        />
       )}
     </View>
+  );
+
+  return (
+    <SafeAreaView style={s.safe} edges={["top", "left", "right"]}>
+      <StatusBar style="dark" />
+
+      {/* TOP BAR */}
+      <View style={s.topBar}>
+        <View style={s.brand}>
+          <View style={s.logo}>
+            <Ionicons name="book" size={18} color="#FFFFFF" />
+          </View>
+          <Text style={s.brandName}>My Book</Text>
+        </View>
+
+        <Pressable
+          style={s.topButton}
+          onPress={() => router.push("/history")}
+          hitSlop={4}
+          accessibilityLabel="History"
+        >
+          <Ionicons name="time-outline" size={21} color={C.ink} />
+        </Pressable>
+
+        <Pressable
+          style={s.topButton}
+          onPress={logout}
+          hitSlop={4}
+          accessibilityLabel="Logout"
+        >
+          <Ionicons name="log-out-outline" size={21} color={C.ink} />
+        </Pressable>
+      </View>
+
+      {loading ? (
+        <View style={s.center}>
+          <ActivityIndicator size="large" color={C.accent} />
+        </View>
+      ) : (
+        <>
+          <FlatList
+            data={visibleBooks}
+            keyExtractor={(item) => item._id}
+            renderItem={({ item }) => (
+              <BookCard
+                book={item}
+                busy={busyId === item._id}
+                onChangePage={updatePage}
+                onCategory={setCategoryBook}
+                onNote={openNote}
+                onDelete={deleteBook}
+              />
+            )}
+            ListHeaderComponent={
+              <>
+                {listHeader}
+                {/* Filter chips sit edge to edge, outside the list padding */}
+                <View style={s.filterBleed}>
+                  <CategoryFilterBar {...filterState} />
+                </View>
+              </>
+            }
+            contentContainerStyle={[
+              s.list,
+              { paddingBottom: 110 + insets.bottom },
+            ]}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            refreshing={refreshing}
+            onRefresh={() => getBooks(true)}
+            ListEmptyComponent={
+              <View style={s.empty}>
+                <Text style={s.emptyTitle}>প্রথম বইটি যোগ করুন</Text>
+                <Text style={s.emptyText}>
+                  Category বাছুন, তারপর বইয়ের নাম আর পাতা দিন।
+                </Text>
+
+                {/* Every category; tapping one opens "new book" with it */}
+                <View style={s.emptyGrid}>
+                  <CategoryGrid
+                    selected={null}
+                    onSelect={(key) => {
+                      setLastCategory(key);
+                      setAddOpen(true);
+                    }}
+                  />
+                </View>
+              </View>
+            }
+          />
+
+          {/* ADD BUTTON */}
+          <Pressable
+            style={({ pressed }) => [
+              s.fab,
+              { bottom: 24 + insets.bottom },
+              pressed && s.fabPressed,
+            ]}
+            onPress={() => setAddOpen(true)}
+            accessibilityLabel="Add book"
+          >
+            <Ionicons name="add" size={30} color="#FFFFFF" />
+          </Pressable>
+        </>
+      )}
+
+      <AddBookSheet
+        visible={addOpen}
+        initialCategory={
+          activeFilter !== "all" ? activeFilter : lastCategory
+        }
+        onClose={() => setAddOpen(false)}
+        onAdd={addBook}
+      />
+
+      <CategorySheet
+        visible={!!categoryBook}
+        selected={categoryBook ? getCategory(categoryBook.category).key : null}
+        onSelect={changeCategory}
+        onClose={() => setCategoryBook(null)}
+      />
+
+      <NoteSheet
+        visible={!!noteBook}
+        title={noteBook?.name ?? ""}
+        text={noteText}
+        saving={savingNote}
+        onChangeText={setNoteText}
+        onSave={saveNote}
+        onClose={() => !savingNote && setNoteBook(null)}
+      />
+    </SafeAreaView>
   );
 }
 
@@ -754,296 +530,135 @@ console.log("GET BOOKS:", API_URL);
 // STYLES
 // ========================================
 
-const styles = StyleSheet.create({
-  container: {
+const s = StyleSheet.create({
+  safe: {
     flex: 1,
-    backgroundColor: "#f7f8fc",
-    paddingHorizontal: 18,
-    paddingTop: 55,
+    backgroundColor: C.bg,
   },
 
-  // HEADER
-
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: "#151638",
-  },
-
-  headerSubtitle: {
-    fontSize: 14,
-    color: "#777",
-    marginTop: 4,
-  },
-
-  headerIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: "#151638",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  // ADD BOOK
-
-  addCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 20,
-
-    elevation: 3,
-
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-  },
-
-  addTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#151638",
-    marginBottom: 14,
-  },
-
-  input: {
-    height: 50,
-    borderWidth: 1,
-    borderColor: "#e5e5e5",
-    borderRadius: 12,
-    paddingHorizontal: 15,
-    fontSize: 15,
-    marginBottom: 12,
-    color: "#222",
-    backgroundColor: "#fafafa",
-  },
-
-  addButton: {
-    height: 50,
-    borderRadius: 12,
-    backgroundColor: "#151638",
-
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-
-    gap: 7,
-  },
-
-  addButtonDisabled: {
-    opacity: 0.6,
-  },
-
-  addButtonText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-
-  // LIST
-
-  list: {
-    paddingBottom: 30,
-  },
-
-  // BOOK CARD
-
-  bookCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 15,
-
-    elevation: 2,
-
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 7,
-
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-  },
-
-  bookHeader: {
+  topBar: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 14,
   },
 
-  bookIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: "#ff4d6d",
-
-    justifyContent: "center",
-    alignItems: "center",
-
-    marginRight: 12,
-  },
-
-  bookInfo: {
+  brand: {
     flex: 1,
-  },
-
-  bookName: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: "#151638",
-  },
-
-  pageText: {
-    fontSize: 13,
-    color: "#888",
-    marginTop: 4,
-  },
-
-  // PROGRESS
-
-  progressTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-
-    marginTop: 20,
-    marginBottom: 8,
-  },
-
-  progressTitle: {
-    fontSize: 13,
-    color: "#777",
-    fontWeight: "600",
-  },
-
-  percentage: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#ff4d6d",
-  },
-
-  progressBackground: {
-    height: 10,
-    backgroundColor: "#eeeeee",
-    borderRadius: 10,
-    overflow: "hidden",
-  },
-
-  progressFill: {
-    height: "100%",
-    backgroundColor: "#ff4d6d",
-    borderRadius: 10,
-  },
-
-  // PAGE CONTROLLER
-
-  controller: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-
-    marginTop: 18,
     gap: 10,
   },
 
-  pageButton: {
+  logo: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: C.accent,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  brandName: {
+    color: C.ink,
+    fontSize: 18,
+    fontWeight: "800",
+  },
+
+  topButton: {
     width: 42,
     height: 42,
-    borderRadius: 12,
-    backgroundColor: "#151638",
-
+    borderRadius: 14,
+    backgroundColor: C.surface,
     justifyContent: "center",
     alignItems: "center",
+    shadowColor: C.ink,
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
 
-  disabledButton: {
-    opacity: 0.35,
-  },
-
-  currentPageBox: {
-    minWidth: 110,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: "#f2f3f8",
-
-    justifyContent: "center",
-    alignItems: "center",
-
-    paddingHorizontal: 15,
-  },
-
-  currentPageText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#151638",
-  },
-
-  // COMPLETED
-
-  completedBox: {
-    marginTop: 15,
-    paddingVertical: 10,
-
-    borderRadius: 10,
-    backgroundColor: "#ecfdf3",
-
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-
-    gap: 7,
-  },
-
-  completedText: {
-    color: "#16a34a",
-    fontWeight: "700",
-  },
-
-  // LOADING
-
-  loading: {
+  center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
   },
 
-  loadingText: {
-    marginTop: 10,
-    color: "#777",
-    fontSize: 14,
+  list: {
+    paddingHorizontal: 20,
+    flexGrow: 1,
   },
 
-  // EMPTY
+  filterBleed: {
+    marginHorizontal: -20,
+  },
+
+  sectionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
+  },
+
+  sectionTitle: {
+    color: C.ink,
+    fontSize: 20,
+    fontWeight: "800",
+  },
+
+  sectionCount: {
+    color: C.accent,
+    backgroundColor: C.accentSoft,
+    fontSize: 13,
+    fontWeight: "700",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    overflow: "hidden",
+  },
 
   empty: {
-    alignItems: "center",
-    paddingTop: 50,
+    backgroundColor: C.surface,
+    borderRadius: 20,
+    padding: 18,
+    gap: 4,
   },
 
   emptyTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: "#555",
-    marginTop: 12,
+    color: C.ink,
+    fontSize: 18,
+    fontWeight: "800",
   },
 
   emptyText: {
-    fontSize: 13,
-    color: "#999",
-    marginTop: 5,
-    textAlign: "center",
+    color: C.muted,
+    fontSize: 14,
+  },
+
+  emptyGrid: {
+    marginTop: 14,
+  },
+
+  fab: {
+    position: "absolute",
+    right: 22,
+    width: 62,
+    height: 62,
+    borderRadius: 22,
+    backgroundColor: C.accent,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: C.accent,
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+
+  fabPressed: {
+    transform: [{ scale: 0.95 }],
   },
 });

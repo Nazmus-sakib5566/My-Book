@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mobileapp",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
@@ -26,10 +26,7 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
-          "dark": {
-            "backgroundColor": "#000000"
-          }
+          "backgroundColor": "#F7F5F0"
         }
       ]
     ],
@@ -40,7 +37,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "024d6e15-284b-42a5-8e68-b3d7037e58c9"
+        "projectId": "ace90c06-4dc6-4077-bb0e-d9a49b061065"
       }
     }
   }

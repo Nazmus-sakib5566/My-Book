@@ -38,6 +38,7 @@ import {
   showApiError as showError,
 } from "../lib/api";
 import { haptic } from "../lib/feedback";
+import { countFinished } from "../lib/forest";
 import {
   applyLocalCategories,
   removeLocalCategory,
@@ -112,7 +113,8 @@ export default function Home() {
   const stats = useMemo(
     () => ({
       reading: books.length,
-      finished: allBooks.length - books.length,
+      // Same count as the forest: every read to the end, re-reads too
+      finished: countFinished(allBooks),
       pagesRead: allBooks.reduce((sum, b) => sum + b.currentPage, 0),
     }),
     [allBooks, books]

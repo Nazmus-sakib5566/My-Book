@@ -2,7 +2,7 @@
   "expo": {
     "name": "My Book",
     "slug": "MOBILE-APP",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mobileapp",

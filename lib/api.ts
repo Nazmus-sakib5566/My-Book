@@ -98,10 +98,24 @@ export function showApiError(error: unknown, fallback: string) {
 
 // Token for a "don't remember me" login: lives only while the app is open
 let memoryToken: string | null = null;
-let memoryUser: { name?: string } | null = null;
+let memoryUser: { id?: string; name?: string } | null = null;
 
 async function getToken() {
   return memoryToken ?? (await AsyncStorage.getItem("token"));
+}
+
+// Id of the logged-in user, or null if it is not known
+export async function getUserId(): Promise<string | null> {
+  if (memoryUser?.id) {
+    return memoryUser.id;
+  }
+
+  try {
+    const saved = await AsyncStorage.getItem("user");
+    return saved ? (JSON.parse(saved)?.id ?? null) : null;
+  } catch {
+    return null;
+  }
 }
 
 // Logged-in user's name, for greetings
@@ -127,7 +141,7 @@ export async function saveSession(
   await AsyncStorage.multiRemove(["token", "user", "userEmail"]);
 
   memoryToken = token;
-  memoryUser = (user as { name?: string }) ?? null;
+  memoryUser = (user as { id?: string; name?: string }) ?? null;
 
   // Only a remembered login survives closing the app
   if (remember) {

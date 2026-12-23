@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -466,6 +466,18 @@ export default function Home() {
           <Text style={s.brandName}>My Book</Text>
         </View>
 
+        {/* Reading forest: grows with every finished book */}
+        <View style={s.treeSlot}>
+          <Pressable
+            style={({ pressed }) => [s.treeButton, pressed && s.treePressed]}
+            onPress={() => router.push("/forest")}
+            hitSlop={6}
+            accessibilityLabel="আমার বন"
+          >
+            <MaterialCommunityIcons name="tree" size={24} color={C.accent} />
+          </Pressable>
+        </View>
+
         <Pressable
           style={s.topButton}
           onPress={() => router.push("/history")}
@@ -609,7 +621,6 @@ const s = StyleSheet.create({
   },
 
   brand: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
@@ -628,6 +639,27 @@ const s = StyleSheet.create({
     color: C.ink,
     fontSize: 18,
     fontWeight: "800",
+  },
+
+  treeSlot: {
+    flex: 1,
+    alignItems: "center",
+  },
+
+  treeButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: C.accentSoft,
+    borderWidth: 1.5,
+    borderColor: C.gold,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  treePressed: {
+    opacity: 0.75,
+    transform: [{ scale: 0.95 }],
   },
 
   topButton: {

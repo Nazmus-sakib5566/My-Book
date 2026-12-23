@@ -47,13 +47,7 @@ export function AuthScreen({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={s.brand}>
-            <View style={s.logo}>
-              <Ionicons name="book" size={22} color="#FFFFFF" />
-            </View>
-            <Text style={s.brandName}>My Book</Text>
-          </View>
-
+          <Text style={s.brandName}>My Book</Text>
           <Text style={s.title}>{title}</Text>
 
           <View style={s.form}>{children}</View>
@@ -70,23 +64,16 @@ export function AuthScreen({
 // ========================================
 
 type AuthFieldProps = TextInputProps & {
-  icon: keyof typeof Ionicons.glyphMap;
   secure?: boolean;
 };
 
 export const AuthField = forwardRef<TextInput, AuthFieldProps>(
-  function AuthField({ icon, secure, onFocus, onBlur, ...rest }, ref) {
+  function AuthField({ secure, onFocus, onBlur, ...rest }, ref) {
     const [focused, setFocused] = useState(false);
     const [hidden, setHidden] = useState(true);
 
     return (
       <View style={[s.field, focused && s.fieldFocused]}>
-        <Ionicons
-          name={icon}
-          size={19}
-          color={focused ? C.accent : C.muted}
-        />
-
         <TextInput
           ref={ref}
           style={s.input}
@@ -220,38 +207,24 @@ const s = StyleSheet.create({
 
   scroll: {
     flexGrow: 1,
-    paddingHorizontal: 26,
-    paddingTop: 48,
-    paddingBottom: 28,
-  },
-
-  brand: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 48,
-  },
-
-  logo: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: C.accent,
     justifyContent: "center",
-    alignItems: "center",
+    paddingHorizontal: 26,
+    paddingVertical: 32,
   },
 
   brandName: {
-    color: C.ink,
-    fontSize: 18,
+    color: C.accent,
+    fontSize: 15,
     fontWeight: "700",
+    textAlign: "center",
+    marginBottom: 6,
   },
 
   title: {
     color: C.ink,
-    fontSize: 30,
+    fontSize: 26,
     fontWeight: "800",
-    letterSpacing: -0.5,
+    textAlign: "center",
     marginBottom: 28,
   },
 
@@ -309,8 +282,7 @@ const s = StyleSheet.create({
   },
 
   footer: {
-    marginTop: "auto",
-    paddingTop: 32,
+    paddingTop: 24,
   },
 
   footerRow: {

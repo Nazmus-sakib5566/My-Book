@@ -92,7 +92,6 @@ export default function RegisterScreen() {
       }
     >
       <AuthField
-        icon="person-outline"
         placeholder="Name"
         value={name}
         onChangeText={setName}
@@ -106,7 +105,6 @@ export default function RegisterScreen() {
 
       <AuthField
         ref={emailRef}
-        icon="mail-outline"
         placeholder="Email"
         value={email}
         onChangeText={setEmail}
@@ -120,7 +118,6 @@ export default function RegisterScreen() {
 
       <AuthField
         ref={passwordRef}
-        icon="lock-closed-outline"
         placeholder="Password (min 6)"
         secure
         value={password}

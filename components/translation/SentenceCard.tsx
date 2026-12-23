@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { tint } from "../../constants/categories";
 import { C } from "../../constants/theme";
 import { Sentence } from "../../data/translations";
+import { ReadBar } from "../ReadBar";
 
 type Props = {
   item: Sentence;
@@ -14,6 +15,9 @@ type Props = {
   // Practice mode: answer hidden until tapped
   practice: boolean;
   saved: boolean;
+  reads: number;
+  onRead: (id: string) => void;
+  onUndoRead: (id: string) => void;
   onToggleReveal: (id: string) => void;
   onToggleSave: (id: string) => void;
 };
@@ -25,6 +29,9 @@ function SentenceCardBase({
   showAnswer,
   practice,
   saved,
+  reads,
+  onRead,
+  onUndoRead,
   onToggleReveal,
   onToggleSave,
 }: Props) {
@@ -49,7 +56,7 @@ function SentenceCardBase({
           accessibilityLabel={saved ? "Remove from saved" : "Save"}
         >
           <Ionicons
-            name={saved ? "star" : "star-outline"}
+            name={saved ? "bookmark" : "bookmark-outline"}
             size={20}
             color={saved ? C.gold : C.muted}
           />
@@ -83,6 +90,9 @@ function SentenceCardBase({
           <Text style={s.hiddenText}>উত্তর দেখতে tap করুন</Text>
         </View>
       )}
+
+      {/* READ STARS */}
+      <ReadBar id={item.id} count={reads} onRead={onRead} onUndo={onUndoRead} />
     </Pressable>
   );
 }

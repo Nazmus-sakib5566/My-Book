@@ -17,6 +17,7 @@ import { SentenceCard } from "../components/translation/SentenceCard";
 import { tint } from "../constants/categories";
 import { C, MAX_WIDTH } from "../constants/theme";
 import { goBack, haptic } from "../lib/feedback";
+import { useReadCounts } from "../lib/useReadCounts";
 import {
   Direction,
   PARAGRAPH_LIST,
@@ -42,6 +43,7 @@ export default function TranslationScreen() {
   const [practice, setPractice] = useState(false);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState<Set<string>>(new Set());
+  const { counts: reads, addRead, removeRead } = useReadCounts("translation_reads");
 
   // ========================================
   // SAVED (stars)
@@ -154,6 +156,9 @@ export default function TranslationScreen() {
         practice={practice}
         showAnswer={!practice || revealed.has(item.id)}
         saved={saved.has(item.id)}
+        reads={reads[item.id] ?? 0}
+        onRead={addRead}
+        onUndoRead={removeRead}
         onToggleReveal={toggleReveal}
         onToggleSave={toggleSave}
       />
@@ -261,7 +266,7 @@ export default function TranslationScreen() {
           onPress={() => setTopic("all")}
         />
         <Chip
-          label={`★ Saved ${savedCount}`}
+          label={`Saved ${savedCount}`}
           color={C.gold}
           active={topic === "saved"}
           onPress={() => setTopic("saved")}
@@ -283,7 +288,7 @@ export default function TranslationScreen() {
         data={visible}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
-        extraData={{ practice, revealed, saved }}
+        extraData={{ practice, revealed, saved, reads }}
         contentContainerStyle={s.list}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -298,7 +303,7 @@ export default function TranslationScreen() {
             />
             <Text style={s.emptyText}>
               {topic === "saved" && !query
-                ? `★ চেপে পছন্দের ${unit} এখানে জমা করুন।`
+                ? `Bookmark চেপে পছন্দের ${unit} এখানে জমা করুন।`
                 : "কিছু পাওয়া যায়নি।"}
             </Text>
           </View>
@@ -546,8 +551,10 @@ const s = StyleSheet.create({
     fontSize: 15,
   },
 
+  // Android squeezes a horizontal ScrollView above a list; keep its height
   chipsBar: {
     flexGrow: 0,
+    flexShrink: 0,
   },
 
   chips: {

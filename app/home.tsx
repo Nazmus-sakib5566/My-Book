@@ -24,6 +24,7 @@ import { CategoryGrid } from "../components/home/CategoryGrid";
 import { CategorySheet } from "../components/home/CategorySheet";
 import { NoteSheet } from "../components/home/NoteSheet";
 import { PracticeBanner } from "../components/home/PracticeBanner";
+import { WordsBanner } from "../components/home/WordsBanner";
 import { StatsCard } from "../components/home/StatsCard";
 import { CategoryKey, getCategory } from "../constants/categories";
 import { C, MAX_WIDTH } from "../constants/theme";
@@ -445,6 +446,7 @@ export default function Home() {
       <StatsCard name={userName} {...stats} />
 
       <PracticeBanner onPress={() => router.push("/translation")} />
+      <WordsBanner onPress={() => router.push("/words")} />
 
       {books.length > 0 && (
         <View style={s.sectionRow}>

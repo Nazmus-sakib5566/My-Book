@@ -115,8 +115,10 @@ function Chip({
 }
 
 const s = StyleSheet.create({
+  // Android squeezes a horizontal ScrollView above a list; keep its height
   bar: {
     flexGrow: 0,
+    flexShrink: 0,
   },
 
   row: {

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { C } from "../../constants/theme";
 import { TOTAL_PARAGRAPHS, TOTAL_SENTENCES } from "../../data/translations";
+import { TranslateLogo } from "../TranslateLogo";
 
 // Entry to the translation practice screen
 export function PracticeBanner({ onPress }: { onPress: () => void }) {
@@ -14,7 +15,7 @@ export function PracticeBanner({ onPress }: { onPress: () => void }) {
       accessibilityLabel="অনুবাদ অনুশীলন"
     >
       <View style={s.tile}>
-        <Ionicons name="language" size={24} color={C.gold} />
+        <TranslateLogo size={50} />
       </View>
 
       <View style={s.text}>
@@ -46,12 +47,8 @@ const s = StyleSheet.create({
   },
 
   tile: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: C.goldSoft,
-    justifyContent: "center",
-    alignItems: "center",
+    borderRadius: 15,
+    boxShadow: "0px 4px 10px rgba(15, 92, 67, 0.25)",
   },
 
   text: {

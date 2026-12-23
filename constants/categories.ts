@@ -9,6 +9,7 @@ export type CategoryKey =
   | "history"
   | "bangladesh_affairs"
   | "international_affairs"
+  | "job_books"
   | "translation_bn_en"
   | "translation_en_bn"
   | "newspaper"
@@ -50,6 +51,12 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
         label: "International Affairs",
         icon: "globe",
         color: "#1098AD",
+      },
+      {
+        key: "job_books",
+        label: "Job Books",
+        icon: "briefcase",
+        color: "#8B5E34",
       },
     ],
   },

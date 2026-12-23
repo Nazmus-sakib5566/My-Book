@@ -1,12 +1,14 @@
-// Shared colors for every screen
+// Shared colors for every screen: deep emerald and gold, as in the app icon
 export const C = {
-  bg: "#F7F5F0",
+  bg: "#FAF7F0",
   surface: "#FFFFFF",
-  ink: "#1F3028",
-  muted: "#8A958F",
-  border: "#E4E1D9",
-  accent: "#2F7D5A",
-  accentSoft: "#E3EFE8",
+  ink: "#13291F",
+  muted: "#7D8A82",
+  border: "#E8E2D4",
+  accent: "#0F5C43",
+  accentSoft: "#E4EFE9",
+  gold: "#B8892B",
+  goldSoft: "#F6EDD9",
   danger: "#C2453F",
   dangerSoft: "#FBEAE9",
 };

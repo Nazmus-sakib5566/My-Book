@@ -262,7 +262,7 @@ export default function TranslationScreen() {
         />
         <Chip
           label={`★ Saved ${savedCount}`}
-          color="#F59F00"
+          color={C.gold}
           active={topic === "saved"}
           onPress={() => setTopic("saved")}
         />
@@ -416,7 +416,7 @@ const s = StyleSheet.create({
     backgroundColor: C.surface,
     justifyContent: "center",
     alignItems: "center",
-    boxShadow: "0px 2px 8px rgba(31, 48, 40, 0.06)",
+    boxShadow: "0px 2px 8px rgba(19, 41, 31, 0.06)",
   },
 
   title: {
@@ -512,7 +512,7 @@ const s = StyleSheet.create({
 
   segmentActive: {
     backgroundColor: C.surface,
-    boxShadow: "0px 2px 6px rgba(31, 48, 40, 0.08)",
+    boxShadow: "0px 2px 6px rgba(19, 41, 31, 0.08)",
   },
 
   segmentText: {

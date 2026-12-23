@@ -160,7 +160,7 @@ const s = StyleSheet.create({
 
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(31, 48, 40, 0.35)",
+    backgroundColor: "rgba(19, 41, 31, 0.35)",
   },
 
   sheet: {

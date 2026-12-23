@@ -618,7 +618,7 @@ const s = StyleSheet.create({
     backgroundColor: C.surface,
     justifyContent: "center",
     alignItems: "center",
-    boxShadow: "0px 2px 8px rgba(31, 48, 40, 0.06)",
+    boxShadow: "0px 2px 8px rgba(19, 41, 31, 0.06)",
   },
 
   center: {
@@ -691,7 +691,7 @@ const s = StyleSheet.create({
     backgroundColor: C.accent,
     justifyContent: "center",
     alignItems: "center",
-    boxShadow: "0px 6px 14px rgba(47, 125, 90, 0.35)",
+    boxShadow: "0px 6px 14px rgba(15, 92, 67, 0.35)",
   },
 
   fabPressed: {

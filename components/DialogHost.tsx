@@ -78,7 +78,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
-    backgroundColor: "rgba(31, 48, 40, 0.4)",
+    backgroundColor: "rgba(19, 41, 31, 0.4)",
   },
 
   box: {

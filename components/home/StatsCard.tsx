@@ -66,12 +66,15 @@ function Stat({
 }) {
   return (
     <View style={s.stat}>
-      <Ionicons name={icon} size={16} color="rgba(255,255,255,0.75)" />
+      <Ionicons name={icon} size={16} color={GOLD_LIGHT} />
       <Text style={s.value}>{value}</Text>
       <Text style={s.label}>{label}</Text>
     </View>
   );
 }
+
+// Gold that stays readable on the dark green card
+const GOLD_LIGHT = "#E9C877";
 
 const s = StyleSheet.create({
   card: {
@@ -80,12 +83,13 @@ const s = StyleSheet.create({
     padding: 20,
     marginBottom: 14,
     overflow: "hidden",
+    boxShadow: "0px 10px 24px rgba(15, 92, 67, 0.28)",
   },
 
   circle: {
     position: "absolute",
     borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(233, 200, 119, 0.10)",
   },
 
   circleBig: {

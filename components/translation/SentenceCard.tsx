@@ -51,7 +51,7 @@ function SentenceCardBase({
           <Ionicons
             name={saved ? "star" : "star-outline"}
             size={20}
-            color={saved ? "#F59F00" : C.muted}
+            color={saved ? C.gold : C.muted}
           />
         </Pressable>
       </View>
@@ -95,7 +95,7 @@ const s = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     marginBottom: 12,
-    boxShadow: "0px 3px 12px rgba(31, 48, 40, 0.06)",
+    boxShadow: "0px 3px 12px rgba(19, 41, 31, 0.06)",
   },
 
   metaRow: {

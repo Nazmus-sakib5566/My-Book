@@ -14,7 +14,7 @@ export function PracticeBanner({ onPress }: { onPress: () => void }) {
       accessibilityLabel="অনুবাদ অনুশীলন"
     >
       <View style={s.tile}>
-        <Ionicons name="language" size={24} color="#7048E8" />
+        <Ionicons name="language" size={24} color={C.gold} />
       </View>
 
       <View style={s.text}>
@@ -38,7 +38,7 @@ const s = StyleSheet.create({
     borderRadius: 20,
     padding: 14,
     marginBottom: 22,
-    boxShadow: "0px 3px 12px rgba(31, 48, 40, 0.06)",
+    boxShadow: "0px 3px 12px rgba(19, 41, 31, 0.06)",
   },
 
   pressed: {
@@ -49,7 +49,7 @@ const s = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: "#7048E81A",
+    backgroundColor: C.goldSoft,
     justifyContent: "center",
     alignItems: "center",
   },

@@ -13,6 +13,7 @@ import { Alert } from "../../lib/dialog";
 import { getCategory, tint } from "../../constants/categories";
 import { C } from "../../constants/theme";
 import { Book } from "../../lib/api";
+import { Stars } from "../Stars";
 
 type Props = {
   book: Book;
@@ -93,6 +94,13 @@ export function BookCard({
           <Text style={s.name} numberOfLines={2}>
             {book.name}
           </Text>
+
+          {book.timesRead > 0 && (
+            <View style={s.reread}>
+              <Stars count={book.timesRead} size={12} />
+              <Text style={s.rereadText}>আবার পড়ছেন</Text>
+            </View>
+          )}
         </View>
 
         <Text style={[s.percent, { color: category.color }]}>
@@ -247,6 +255,19 @@ const s = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     lineHeight: 21,
+  },
+
+  reread: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 4,
+  },
+
+  rereadText: {
+    color: C.gold,
+    fontSize: 12,
+    fontWeight: "600",
   },
 
   percent: {

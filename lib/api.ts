@@ -34,6 +34,8 @@ export type Book = {
   note: string;
   completed: boolean;
   completedAt: string | null;
+  // Times read to the last page: one star each
+  timesRead: number;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -62,6 +64,10 @@ export function normalizeBook(book: Book): Book {
     completedAt: completed
       ? (book.completedAt ?? book.updatedAt ?? null)
       : null,
+    // An older server does not count reads: a finished book is read once
+    timesRead: completed
+      ? Math.max(book.timesRead || 0, 1)
+      : book.timesRead || 0,
   };
 }
 

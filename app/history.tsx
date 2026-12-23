@@ -20,7 +20,14 @@ import {
 import { NoteSheet } from "../components/home/NoteSheet";
 import { getCategory, tint } from "../constants/categories";
 import { C, MAX_WIDTH } from "../constants/theme";
-import { Book, apiFetch, normalizeBook, showApiError } from "../lib/api";
+import { Stars } from "../components/Stars";
+import {
+  ApiError,
+  Book,
+  apiFetch,
+  normalizeBook,
+  showApiError,
+} from "../lib/api";
 import { goBack, haptic } from "../lib/feedback";
 import {
   applyLocalCategories,
@@ -115,6 +122,44 @@ export default function History() {
         },
       },
     ]);
+  };
+
+  // ========================================
+  // READ AGAIN (back to Home from page 0, stars kept)
+  // ========================================
+
+  const readAgain = (book: Book) => {
+    Alert.alert(
+      `"${book.name}" আবার পড়বেন?`,
+      `বইটি Home-এ ফিরে যাবে, পাতা ০ থেকে। এবার শেষ করলে ${book.timesRead + 1} ⭐ হবে।`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "আবার পড়ুন",
+          onPress: async () => {
+            try {
+              setBusyId(book._id);
+              await apiFetch(`/books/${book._id}/read-again`, {
+                method: "PATCH",
+              });
+              haptic.success();
+              setBooks((prev) => prev.filter((item) => item._id !== book._id));
+            } catch (error) {
+              if (error instanceof ApiError && error.status === 404) {
+                Alert.alert(
+                  "Server update লাগবে",
+                  "নতুন server deploy হলে 'আবার পড়ুন' কাজ করবে।"
+                );
+              } else {
+                showApiError(error, "আবার শুরু করা যায়নি।");
+              }
+            } finally {
+              setBusyId(null);
+            }
+          },
+        },
+      ]
+    );
   };
 
   // ========================================
@@ -217,9 +262,26 @@ export default function History() {
               {item.totalPages} pages · {formatDate(item.completedAt)}
             </Text>
           </View>
+
+          <View style={s.metaRow}>
+            <Stars count={item.timesRead} />
+            <Text style={s.timesText}>
+              {item.timesRead} বার পড়া
+            </Text>
+          </View>
         </View>
 
         <View style={s.actions}>
+          <Pressable
+            style={s.iconButton}
+            onPress={() => readAgain(item)}
+            disabled={busy}
+            hitSlop={4}
+            accessibilityLabel="Read again"
+          >
+            <Ionicons name="refresh" size={18} color={C.gold} />
+          </Pressable>
+
           <Pressable
             style={[s.iconButton, hasNote && s.iconButtonActive]}
             onPress={() => openNote(item)}
@@ -454,6 +516,13 @@ const s = StyleSheet.create({
   meta: {
     color: C.muted,
     fontSize: 13,
+  },
+
+  timesText: {
+    color: C.gold,
+    fontSize: 12,
+    fontWeight: "600",
+    marginLeft: 2,
   },
 
   actions: {

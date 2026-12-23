@@ -208,10 +208,13 @@ export default function Home() {
     category: CategoryKey
   ): Promise<boolean> => {
     try {
-      const result = await apiFetch<{ data: Book }>("/books", {
-        method: "POST",
-        body: { name, totalPages, category },
-      });
+      const result = await apiFetch<{ data: Book; restarted?: boolean }>(
+        "/books",
+        {
+          method: "POST",
+          body: { name, totalPages, category },
+        }
+      );
 
       let book = normalizeBook(result.data);
 
@@ -221,8 +224,20 @@ export default function Home() {
         book = { ...book, category };
       }
 
-      setAllBooks((prev) => [book, ...prev]);
+      // A finished book with this name came back from History
+      setAllBooks((prev) => [
+        book,
+        ...prev.filter((item) => item._id !== book._id),
+      ]);
       setLastCategory(category);
+
+      if (result.restarted) {
+        haptic.success();
+        Alert.alert(
+          "আবার পড়া শুরু 📖",
+          `"${book.name}" আগে ${book.timesRead} বার পড়েছেন। এবার শেষ করলে ${book.timesRead + 1} ⭐ হবে।`
+        );
+      }
       return true;
     } catch (error) {
       showError(error, "Book add করা যায়নি।");
@@ -306,7 +321,11 @@ export default function Home() {
 
       if (updated.completed) {
         haptic.success();
-        Alert.alert("বই শেষ 🎉", `"${updated.name}" এখন History-তে আছে।`, [
+        const stars = "⭐".repeat(Math.min(updated.timesRead, 5));
+        const times =
+          updated.timesRead > 1 ? `\n${stars} ${updated.timesRead} বার পড়া হলো!` : "";
+
+        Alert.alert("বই শেষ 🎉", `"${updated.name}" এখন History-তে আছে।${times}`, [
           { text: "ঠিক আছে", style: "cancel" },
           {
             text: "Undo",

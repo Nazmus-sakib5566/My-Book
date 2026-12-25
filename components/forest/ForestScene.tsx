@@ -57,9 +57,11 @@ export const clamp01 = (v: number) => Math.min(Math.max(v, 0), 1);
 export const growOf = (stage: number, index: number, total: number) =>
   clamp01((stage - index / total) * 3);
 
-// Point on the grid as a percentage, for transformOrigin
-const origin = (x: number, y: number) =>
-  `${(x / W) * 100}% ${(y / H) * 100}%`;
+// Point on the grid in whole pixels, for transformOrigin.
+// No decimals here: React Native on phones misreads "81.11%" as "11%", which
+// puts the pivot in the wrong place and makes the tree jump.
+const origin = (x: number, y: number, k: number) =>
+  `${Math.round(x * k)}px ${Math.round(y * k)}px`;
 
 // ========================================
 // ANIMATION HELPERS
@@ -810,7 +812,7 @@ export function ForestScene({ finished, width, fresh = 0 }: Props) {
         style={[
           StyleSheet.absoluteFill,
           {
-            transformOrigin: origin(170, GROUND_Y),
+            transformOrigin: origin(170, GROUND_Y, k),
             transform: [
               {
                 rotate: sway.interpolate({
@@ -853,7 +855,7 @@ export function ForestScene({ finished, width, fresh = 0 }: Props) {
           style={[
             StyleSheet.absoluteFill,
             {
-              transformOrigin: origin(170, 190),
+              transformOrigin: origin(170, 190, k),
               transform: [
                 {
                   rotate: rustle.interpolate({
